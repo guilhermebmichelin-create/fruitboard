@@ -40,9 +40,9 @@ after following the [development setup](../../../DEVELOPMENT.md).
 pnpm --filter @fruitboard/desktop tauri dev --features media-enumeration,export-matcher,media-playback
 ```
 
-For installed checks, the [Windows smoke scripts](../../../apps/desktop/package.json)
-show the NSIS setup but do not enable these three features. The following
-local validation build extends that script's feature list. It uses the smoke
+The standard [foundation smoke](../../../apps/desktop/package.json) omits
+these three features. For an automated run, use the playback command below.
+For a manual run, build the following development package. It uses the smoke
 identifier, so keep it isolated from existing installations. It is unsigned and
 is not a release package.
 
@@ -139,3 +139,58 @@ Record the tested revision, feature list, Windows and WebView2 versions,
 synthetic fixture formats and sizes, each result, and any blocker. Keep
 evidence redacted and record any missing checks explicitly. Only the owner
 can accept the phase checkpoint.
+
+## Automated installed check
+
+Run `pnpm.cmd smoke:windows:playback` from a clean Windows checkout after the
+storage preflight above, with the pinned toolchain, WebView2 and an exclusive
+smoke host. The test needs its own Windows profile with no existing Foundation
+Smoke installation or data. It refuses to replace an existing installation.
+Keep the normal foundation and analysis smoke tests separate. Run local
+playback checks in a standard, non-elevated Windows session.
+
+On a disposable GitHub-hosted runner only, the harness provides the loopback
+debugging port and a unique WebView data directory directly to the test
+window. Elevated WebView2 processes can ignore the environment overrides
+used by the local launcher. The temporary configuration and its unsigned
+installer are for this check only. Never distribute them. Before the probe
+connects, the listener must belong to a WebView2 process descended from the
+installed app. No ordinary application or foundation manifest is modified.
+
+This command builds the opt-in package, checks the identity of the installed
+executable and sidecars, and launches that executable with an isolated profile.
+The test scans an independent copy of the approved FLP fixture and a synthetic
+220-second PCM signal. It uses the installed app's commands to associate the
+audio and the actual UI for playback, permission changes, pause, resume,
+volume, seeking past 16 MiB and Stop. The media clock must advance. Audio
+output is muted on the test machine.
+
+The harness moves only its generated WAV to a temporary sibling folder, checks
+that the confirmed association survives the missing file, and restores the
+same file before clicking Check again. Recovery must leave playback idle and
+the folder permission off.
+
+Separate WebView tests load the same source before and after revocation and
+real session expiry. Chromium can reuse metadata even with a new decoder.
+The initial load uses the ordinary player request mode. After invalidation,
+a new decoder requests the unchanged address with anonymous CORS to avoid
+reusing those bytes. This must fail, then a fresh session must load in the
+same anonymous mode. A timeout fails the test. Expiry takes ten minutes.
+An attempt to open the media endpoint as a page uses no session or query
+and must leave the original project page intact. No media address is
+returned to the controller.
+
+The run reports fixed stage names, the revision, and separate SHA-256 digests
+for the compiler output, installer and installed executable. Tauri sets the
+[NSIS bundle marker](../installed-library-details-252/README.md) from
+`UNK` to `NSS` in the installed copy. The check verifies that exact marker
+and byte equality everywhere else. It reads both files without modifying them.
+The isolated evidence directory contains `playback-summary.json` on success.
+The runner uninstalls its own package and preserves the synthetic evidence
+and temporary profile for local review. Keep those directories out of Git.
+On an ephemeral host, use the redacted job log as the record.
+
+A passing run establishes only the observed Windows build, WAV decoding,
+controls and access checks above. It does not verify physical speaker output,
+screen-reader announcements, other formats or every manual case listed above.
+A simulated transport test on Linux is not an installed Windows result.

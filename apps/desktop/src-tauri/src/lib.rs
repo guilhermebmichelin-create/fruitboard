@@ -1760,11 +1760,25 @@ fn install_safe_panic_hook() {
     });
 }
 
+// The media protocol serves audio subresources. It must never become a
+// top-level document, even through a URL with a different port or host case.
+fn allows_navigation(url: &tauri::Url) -> bool {
+    use foundation::media_playback::{MEDIA_HOST, MEDIA_SCHEME};
+
+    let host = url.host_str().unwrap_or_default().trim_end_matches('.');
+    url.scheme() != MEDIA_SCHEME && !host.eq_ignore_ascii_case(MEDIA_HOST)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> tauri::Result<()> {
     install_safe_panic_hook();
 
     let builder = tauri::Builder::default();
+    let builder = builder.plugin(
+        tauri::plugin::Builder::<tauri::Wry>::new("media-navigation-guard")
+            .on_navigation(|_, url| allows_navigation(url))
+            .build(),
+    );
     #[cfg(feature = "packaging-smoke")]
     let builder = builder.plugin(tauri_plugin_shell::init());
     let builder = builder.plugin(tauri_plugin_dialog::init());
@@ -2005,6 +2019,35 @@ mod tests {
 
     const PANIC_HOOK_PROBE: &str = "FRUITBOARD_SAFE_PANIC_HOOK_PROBE";
     static NEXT_STORAGE_TEST: AtomicU64 = AtomicU64::new(1);
+
+    #[test]
+    fn navigation_keeps_app_origins_available() {
+        for address in [
+            "http://tauri.localhost",
+            "https://tauri.localhost",
+            "tauri://localhost",
+            "http://127.0.0.1:1420",
+        ] {
+            let url = tauri::Url::parse(address).expect("test URL should parse");
+            assert!(allows_navigation(&url));
+        }
+    }
+
+    #[test]
+    fn navigation_blocks_media_origin_and_scheme() {
+        let host = foundation::media_playback::MEDIA_HOST;
+        let scheme = foundation::media_playback::MEDIA_SCHEME;
+        for address in [
+            format!("http://{host}/play"),
+            format!("https://{}.:443/play", host.to_uppercase()),
+            format!("http://{host}:1234/other"),
+            format!("{scheme}://localhost/play"),
+            format!("{scheme}:play"),
+        ] {
+            let url = tauri::Url::parse(&address).expect("test URL should parse");
+            assert!(!allows_navigation(&url));
+        }
+    }
 
     struct TestDirectory(PathBuf);
 
