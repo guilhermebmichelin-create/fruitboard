@@ -279,6 +279,75 @@ describe("installed plugin inventory", () => {
     expect(loadingStatus.textContent).toBe("");
   });
 
+  it("announces a declared-classes failure through the alert mounted before it settles", async () => {
+    const item: InventoryArtifact = {
+      ...artifact(7),
+      classCount: 1,
+    };
+    const declared: InventoryClass = {
+      id: "class_1",
+      artifactId: item.id,
+      format: "vst3",
+      displayName: "Synthetic Class",
+      vendor: null,
+      version: null,
+      category: "Audio Module Class",
+      subCategories: [],
+      kind: "effect",
+      metadataSource: "resources",
+      inventoryVersion: 1,
+      normalizationVersion: 1,
+      sharedVst3Class: false,
+    };
+    const fake = createFakeLibraryScanAdapter({
+      inventoryArtifacts: [item],
+      inventoryClasses: [declared],
+    });
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const adapter = {
+      ...fake,
+      async getInstalledPlugins(
+        query: Parameters<NonNullable<typeof fake.getInstalledPlugins>>[0],
+      ) {
+        if (query.artifactId !== undefined) {
+          await gate;
+          throw new Error("C:\\private\\plugin.dll");
+        }
+        return fake.getInstalledPlugins!(query);
+      },
+    };
+    const user = userEvent.setup();
+    render(<InstalledPluginsPanel adapter={adapter} />);
+    expect(await screen.findByText("Synthetic 007")).toBeTruthy();
+
+    await user.click(
+      screen.getByRole("button", { name: "Show declared classes" }),
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("");
+    expect(alert.getAttribute("aria-atomic")).toBe("true");
+    const loadingStatus = await screen.findByText(
+      "Loading declared classes...",
+    );
+    await act(async () => {
+      finish();
+      await gate;
+    });
+    await waitFor(() =>
+      expect(alert.textContent).toBe(
+        "Declared classes could not be read. Close and reopen to try again.",
+      ),
+    );
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(document.contains(loadingStatus)).toBe(true);
+    expect(loadingStatus.textContent).toBe("");
+    expect(screen.queryByText("Synthetic Class")).toBeNull();
+    expect(document.body.textContent).not.toContain("private");
+  });
+
   it("announces a refresh through the status node mounted before it starts", async () => {
     const adapter = createFakeLibraryScanAdapter();
     const user = userEvent.setup();
