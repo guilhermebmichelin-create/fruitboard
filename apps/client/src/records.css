@@ -836,6 +836,102 @@
   color: var(--stage-arrangement);
   overflow-wrap: anywhere;
 }
+.track-audio-exports {
+  min-inline-size: 0;
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+.record-library button.track-audio-trigger {
+  min-block-size: 1.8rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.3rem;
+  color: var(--blueprint);
+  text-align: start;
+  font-size: 0.75rem;
+}
+.record-library button.track-audio-trigger:hover {
+  border-color: var(--blueprint);
+}
+.studio-sheet.track-audio-sheet {
+  width: min(38rem, calc(100% - 1.5rem));
+  overflow-wrap: anywhere;
+}
+.track-audio-header {
+  position: sticky;
+  inset-block-start: -1.25rem;
+  z-index: 1;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-block: 0.3rem;
+  background: var(--recess);
+}
+.track-audio-header h2 {
+  min-inline-size: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+.track-audio-sheet > p,
+.track-audio-sheet [role="status"],
+.track-audio-sheet [role="alert"] {
+  margin: 0.75rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.track-audio-sheet [role="alert"] {
+  color: var(--stage-arrangement);
+}
+.track-audio-list {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0;
+  margin: 0.85rem 0 0;
+  list-style: none;
+}
+.track-audio-list > li {
+  min-inline-size: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.45rem;
+  background: var(--enclosure);
+}
+.track-audio-list h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--paper);
+}
+.track-audio-list p {
+  margin: 0.25rem 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.track-audio-list dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.5rem 0.8rem;
+  margin: 0;
+}
+.track-audio-list dl > div {
+  min-inline-size: 0;
+}
+.track-audio-list dt {
+  color: var(--muted);
+  font: 0.68rem var(--font-family-mono);
+  text-transform: uppercase;
+}
+.track-audio-list dd {
+  margin: 0.15rem 0 0;
+  color: var(--paper);
+  font-size: 0.875rem;
+}
+.track-audio-list .track-audio-counts {
+  color: var(--stage-finalized);
+}
 .track-genre-editor .record-actions {
   justify-self: end;
 }

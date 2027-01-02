@@ -56,6 +56,11 @@ description = "Allows the local main window to list release track versions."
 commands.allow = ["list_release_track_versions"]
 
 [[permission]]
+identifier = "allow-list-release-track-audio"
+description = "Allows the local main window to read export candidates for a release track."
+commands.allow = ["list_release_track_audio"]
+
+[[permission]]
 identifier = "allow-set-release-track-version"
 description = "Allows the local main window to set release track version."
 commands.allow = ["set_release_track_version"]

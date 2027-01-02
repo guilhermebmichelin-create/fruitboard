@@ -7,6 +7,11 @@ import {
   useState,
 } from "react";
 import { LibraryAdapterError } from "../library/contracts";
+import type {
+  ExportAssociationState,
+  ExportFormat,
+  ExportPresence,
+} from "../exports/contracts";
 export const kinds = {
   album: "Album",
   ep: "EP",
@@ -68,9 +73,25 @@ export type Album = {
 };
 /** Release liner-notes bound, in UTF-16 units (JS string length). Mirrors SQLite. */
 export const RELEASE_NOTES_MAX_LENGTH = 20_000;
+/** A path-free, read-only export association for one release membership. */
+export type ReleaseAudioCandidate = {
+  associationId: string;
+  projectFileId: string;
+  exportDisplayFilename: string;
+  format: ExportFormat;
+  state: ExportAssociationState;
+  presence: ExportPresence;
+  present: boolean;
+  modifiedAtMs: number;
+};
 export type AlbumStore = {
   list(): Promise<Album[]>;
   save(before: Album | undefined, after: Album): Promise<Album>;
+  /** Read all bounded export candidates for a logical project in this album. */
+  listReleaseTrackAudio?(
+    album: Album,
+    projectId: string,
+  ): Promise<ReleaseAudioCandidate[]>;
   /** Select a version already associated with this track in this release. */
   setReleaseTrackVersion?(
     album: Album,
@@ -589,9 +610,26 @@ export function useAlbumSession(store?: AlbumStore) {
       (track) => track === id || (song && songs.get(track) === song),
     );
   }
+  const listReleaseTrackAudio = useCallback(
+    async (
+      album: Album,
+      projectId: string,
+    ): Promise<ReleaseAudioCandidate[]> => {
+      if (
+        !store?.listReleaseTrackAudio ||
+        !album.trackInfo?.some((entry) => entry.projectId === projectId)
+      )
+        throw new LibraryAdapterError("not_found");
+      return store.listReleaseTrackAudio(album, projectId);
+    },
+    [store],
+  );
   return {
     albums,
     update,
+    listReleaseTrackAudio: store?.listReleaseTrackAudio
+      ? listReleaseTrackAudio
+      : undefined,
     removals,
     canUndoRemoval,
     canSelectVersion,
