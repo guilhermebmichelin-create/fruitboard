@@ -128,6 +128,9 @@ describe("saved plugin reference view", () => {
     const button = screen.getByRole("button", {
       name: "show next 20 plugin references",
     });
+    expect(button.getAttribute("type")).toBe("button");
+    expect(button.classList.contains("library-button")).toBe(true);
+    expect(button.classList.contains("library-button--secondary")).toBe(true);
     button.focus();
     await user.keyboard("{Enter}");
     expect(screen.getAllByRole("listitem")).toHaveLength(40);
