@@ -48,6 +48,7 @@ import { readCover } from "./coverCache";
 import { Choice } from "./Choice";
 import { Sheet } from "./Sheet";
 import { TrackRemovalNotice } from "./TrackRemovalNotice";
+import { AlbumVersionPicker } from "./AlbumVersionPicker";
 
 type Source = {
   project: BoardProject;
@@ -1391,7 +1392,8 @@ function AlbumDetail({
                 item?.project.fileName.replace(/\.flp$/i, "") ??
                 "Unavailable project";
               const info = album.trackInfo?.[index];
-              const version = song?.versions.find((v) => v.id === id);
+              const versions = info?.versions ??
+                song?.versions.map((v) => v.id) ?? [id];
               const path =
                 "/project/" +
                 encodeURIComponent(id) +
@@ -1399,7 +1401,10 @@ function AlbumDetail({
                   ? "?location=" + encodeURIComponent(item.project.locationId)
                   : "");
               return (
-                <li key={id} tabIndex={-1}>
+                <li
+                  key={info?.projectId ?? song?.versions[0]?.id ?? id}
+                  tabIndex={-1}
+                >
                   <span className="track-index">
                     {String(index + 1).padStart(2, "0")}
                   </span>
@@ -1411,24 +1416,26 @@ function AlbumDetail({
                     <bdi>{name}</bdi>
                     <OpenProjectIcon />
                   </Link>
-                  <span data-heading="Album version">
-                    <bdi>
-                      {info?.selected === null
-                        ? "No version selected"
-                        : ((info ? item?.project.fileName : undefined) ??
-                          version?.name ??
-                          item?.project.fileName ??
-                          "Unknown")}
-                    </bdi>
-                    {(song || item) && (
-                      <small>
-                        {song?.versions.length ?? 1}{" "}
-                        {song && song.versions.length > 1
-                          ? "versions"
-                          : "version"}
-                      </small>
-                    )}
-                  </span>
+                  <AlbumVersionPicker
+                    albumId={album.id}
+                    index={index}
+                    name={name}
+                    versions={versions.map((fileId) => ({
+                      id: fileId,
+                      name: info
+                        ? (library?.get(fileId)?.project.fileName ??
+                          song?.versions.find((v) => v.id === fileId)?.name)
+                        : (song?.versions.find((v) => v.id === fileId)?.name ??
+                          library?.get(fileId)?.project.fileName),
+                    }))}
+                    selected={info ? info.selected : id}
+                    locked={locked || !!info?.archived}
+                    changed={(label, trackName) =>
+                      announce(
+                        trackName + " album version changed to " + label + ".",
+                      )
+                    }
+                  />
                   <span
                     data-heading="Stage"
                     className="track-stage"

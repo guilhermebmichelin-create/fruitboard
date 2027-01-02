@@ -48,6 +48,8 @@ export type TrackInfo = {
   projectId: string;
   selected: string | null;
   versions: string[];
+  /** Whether the logical project is archived, when reported by storage. */
+  archived?: boolean;
   audio: "Confirmed" | "Suggested" | "None";
   ready: boolean;
   reasons: string[];
@@ -69,6 +71,12 @@ export const RELEASE_NOTES_MAX_LENGTH = 20_000;
 export type AlbumStore = {
   list(): Promise<Album[]>;
   save(before: Album | undefined, after: Album): Promise<Album>;
+  /** Select a version already associated with this track in this release. */
+  setReleaseTrackVersion?(
+    album: Album,
+    projectId: string,
+    projectFileId: string,
+  ): Promise<Album>;
   /** Restore the last removed membership using its logical project ID. */
   undoRemoveReleaseMembership?(album: Album, projectId: string): Promise<Album>;
   /**
@@ -158,13 +166,28 @@ export function useAlbumSession(store?: AlbumStore) {
       song.versions.map((v) => [v.id, song] as const),
     ),
   );
+  // Membership is logical-project scoped. A file may identify the same song
+  // in another album even when that file is not a version in this album.
+  // Conflicting explicit associations must never resolve to a guess.
+  const fileProjects = new Map<string, string | null>();
   for (const album of albums) {
     for (const info of album.trackInfo ?? []) {
+      for (const file of info.versions) {
+        const known = fileProjects.get(file);
+        fileProjects.set(
+          file,
+          known === undefined || known === info.projectId
+            ? info.projectId
+            : null,
+        );
+      }
       if (info.versions.length < 2) continue;
       const song = {
         versions: info.versions.map((id, i) => ({
           id,
-          name: "Version " + (i + 1),
+          name:
+            songs.get(id)?.versions.find((version) => version.id === id)
+              ?.name ?? "Version " + (i + 1),
         })),
       };
       for (const file of info.versions) songs.set(file, song);
@@ -248,6 +271,138 @@ export function useAlbumSession(store?: AlbumStore) {
     if (before) save(before, { ...before, ...patch }, done);
   }
   const canUndoRemoval = !store || !!store.undoRemoveReleaseMembership;
+  const canSelectVersion = !store || !!store.setReleaseTrackVersion;
+  async function selectVersion(
+    albumId: string,
+    index: number,
+    projectFileId: string,
+  ): Promise<boolean> {
+    const before = albums.find((album) => album.id === albumId);
+    if (
+      !before ||
+      before.archived ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= before.tracks.length ||
+      writing.current ||
+      loading ||
+      !canSelectVersion
+    )
+      return false;
+    const file = before.tracks[index]!;
+    const info = before.trackInfo?.[index];
+    // A null selection can have the first file as its display fallback.
+    const versions =
+      info?.versions ?? songs.get(file)?.versions.map((v) => v.id);
+    if (
+      !versions?.includes(projectFileId) ||
+      new Set(versions).size !== versions.length ||
+      !versions.includes(file) ||
+      (info?.selected != null && info.selected !== file) ||
+      (info ? info.selected === projectFileId : file === projectFileId) ||
+      info?.archived ||
+      (store && (!info || before.trackInfo?.length !== before.tracks.length))
+    )
+      return false;
+    const projectId = info?.projectId ?? file;
+    if (
+      before.trackInfo &&
+      before.trackInfo.filter((entry) => entry.projectId === projectId)
+        .length !== 1
+    )
+      return false;
+    writing.current = true;
+    generation.current++;
+    setBusy(true);
+    setIssue(undefined);
+    try {
+      const previewSelection = (album: Album, at: number): Album => ({
+        ...album,
+        tracks: album.tracks.map((entry, i) =>
+          i === at ? projectFileId : entry,
+        ),
+        ...(album.trackInfo
+          ? {
+              trackInfo: album.trackInfo.map((entry, i) =>
+                i === at ? { ...entry, selected: projectFileId } : entry,
+              ),
+            }
+          : {}),
+      });
+      const saved = store
+        ? await store.setReleaseTrackVersion!(before, projectId, projectFileId)
+        : previewSelection(before, index);
+      if (
+        saved.id !== albumId ||
+        saved.archived ||
+        saved.trackInfo?.[index]?.archived ||
+        saved.tracks.length !== before.tracks.length ||
+        saved.tracks.some(
+          (entry, i) =>
+            entry !== (i === index ? projectFileId : before.tracks[i]),
+        ) ||
+        (info &&
+          (saved.trackInfo?.length !== before.trackInfo?.length ||
+            saved.trackInfo?.some(
+              (entry, i) =>
+                entry.projectId !== before.trackInfo?.[i]?.projectId ||
+                entry.selected !==
+                  (i === index
+                    ? projectFileId
+                    : before.trackInfo?.[i]?.selected) ||
+                entry.versions.length !==
+                  before.trackInfo?.[i]?.versions.length ||
+                entry.versions.some(
+                  (file) => !before.trackInfo?.[i]?.versions.includes(file),
+                ),
+            )))
+      )
+        throw new LibraryAdapterError("internal");
+      setAlbums((previous) =>
+        previous.map((album) => (album.id === albumId ? saved : album)),
+      );
+      setRemovals((previous) => {
+        const removal = previous.get(albumId);
+        if (!removal || !sameTracks(removal.remainingTracks, before.tracks))
+          return previous;
+        const next = new Map(previous);
+        const priorIndex = removal.previousTracks?.indexOf(file) ?? -1;
+        const snapshot =
+          !store && priorIndex >= 0 && removal.previousTracks
+            ? previewSelection(
+                {
+                  ...before,
+                  tracks: removal.previousTracks,
+                  ...(removal.previousTrackInfo
+                    ? { trackInfo: removal.previousTrackInfo }
+                    : {}),
+                },
+                priorIndex,
+              )
+            : undefined;
+        next.set(albumId, {
+          ...removal,
+          remainingTracks: saved.tracks.slice(),
+          ...(snapshot
+            ? {
+                previousTracks: snapshot.tracks,
+                previousTrackInfo: snapshot.trackInfo,
+              }
+            : {}),
+        });
+        return next;
+      });
+      return true;
+    } catch {
+      // A failed native readback can follow an acknowledged write. Reload is
+      // available through the existing save issue before another attempt.
+      setIssue("save");
+      return false;
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  }
   function removeTrack(
     albumId: string,
     fileId: string,
@@ -409,7 +564,26 @@ export function useAlbumSession(store?: AlbumStore) {
       setBusy(false);
     }
   }
+  function projectForFile(id: string): string | undefined {
+    return fileProjects.has(id) ? (fileProjects.get(id) ?? undefined) : id;
+  }
+  function versionLabel(file: string, index: number): string {
+    return (
+      initial.songs
+        ?.flatMap((song) => song.versions)
+        .find((version) => version.id === file)?.name ??
+      "Version " + (index + 1)
+    );
+  }
   function member(album: Album, id: string) {
+    if (album.trackInfo) {
+      const projectId = projectForFile(id);
+      if (!projectId) return undefined;
+      const index = album.trackInfo.findIndex(
+        (entry) => entry.projectId === projectId,
+      );
+      return index < 0 ? undefined : album.tracks[index];
+    }
     const song = songs.get(id);
     return album.tracks.find(
       (track) => track === id || (song && songs.get(track) === song),
@@ -420,10 +594,14 @@ export function useAlbumSession(store?: AlbumStore) {
     update,
     removals,
     canUndoRemoval,
+    canSelectVersion,
+    selectVersion,
     removeTrack,
     undoRemoval,
     dismissRemoval,
     songs,
+    projectForFile,
+    versionLabel,
     member,
     refresh,
     loading,

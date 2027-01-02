@@ -68,6 +68,14 @@ function ProjectAlbumRow({
 }) {
   const session = useAlbums()!;
   const song = session.songs.get(id);
+  const index = version === undefined ? -1 : album.tracks.indexOf(version);
+  const info = index < 0 ? undefined : album.trackInfo?.[index];
+  const versions = info
+    ? info.versions.map((file, i) => ({
+        id: file,
+        name: session.versionLabel(file, i),
+      }))
+    : song?.versions;
   const checkbox = useRef<HTMLInputElement>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<"undo" | "checkbox" | null>(null);
@@ -86,8 +94,12 @@ function ProjectAlbumRow({
   }, [session.busy, session.removals, version]);
   const [message, announce] = useState("");
   const removal = session.removals.get(album.id);
+  const projectId = session.projectForFile(id);
   const relevant =
-    removal && (removal.projectId === id || removal.versionIds.includes(id));
+    removal &&
+    projectId &&
+    (removal.projectId === projectId ||
+      (projectId === id && removal.versionIds.includes(id)));
   return (
     <div>
       <label>
@@ -95,7 +107,7 @@ function ProjectAlbumRow({
           ref={checkbox}
           type="checkbox"
           checked={!!version}
-          disabled={album.archived || session.busy}
+          disabled={album.archived || session.busy || !projectId}
           onChange={() => {
             announce("");
             if (version) {
@@ -115,24 +127,39 @@ function ProjectAlbumRow({
         <bdi>{album.title}</bdi>
         {album.archived && " (archived)"}
       </label>
-      {version && song && (
-        <Choice
-          aria-label={"Album version for " + album.title}
-          value={version}
-          disabled={album.archived || session.busy}
-          onValueChange={(v) =>
-            session.update(album.id, {
-              tracks: album.tracks.map((t) => (t === version ? v : t)),
-            })
-          }
-        >
-          {song.versions.map((v) => (
-            <option value={v.id} key={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </Choice>
-      )}
+      {version &&
+        versions &&
+        (versions.length > 1 || info?.selected === null) && (
+          <Choice
+            aria-label={"Album version for " + album.title}
+            value={info ? (info.selected ?? "") : version}
+            disabled={
+              album.archived ||
+              info?.archived ||
+              session.busy ||
+              !session.canSelectVersion
+            }
+            onValueChange={(v, trigger) => {
+              void session.selectVersion(album.id, index, v).then(() => {
+                requestAnimationFrame(() => {
+                  if (document.activeElement === document.body)
+                    (trigger.isConnected ? trigger : checkbox.current)?.focus();
+                });
+              });
+            }}
+          >
+            {info?.selected === null && (
+              <option value="" disabled>
+                No version selected
+              </option>
+            )}
+            {versions.map((v) => (
+              <option value={v.id} key={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </Choice>
+        )}
       <Link to={"/releases?album=" + encodeURIComponent(album.id)}>
         View album
       </Link>
