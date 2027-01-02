@@ -4,12 +4,14 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type MutableRefObject,
 } from "react";
 import { useFocusAfterCommit } from "../app/useFocusAfterCommit";
 import { channelLabel } from "../library/projectDetails";
+import type { PlatformPort } from "../platform/contracts";
 import {
   ExportPlaybackPlayer,
   type ExportPlayerStatus,
@@ -259,6 +261,67 @@ interface PlaybackNotice {
   readonly kind: PlaybackNoticeKind;
 }
 
+type PlaybackAccess = Pick<PlatformPort, "getAppHealth" | "listScanRoots">;
+
+interface PlaybackAccessNotice {
+  readonly target: ExportAssociationSummary;
+  readonly kind: "prompt" | "hint";
+}
+
+// Per app session and port. No paths, tokens or permission decisions are
+// stored. The opaque root ID only distinguishes first-use explanations.
+const explainedPlaybackRoots = new WeakMap<PlaybackAccess, Set<string>>();
+const PLAYBACK_ACCESS_HINT =
+  "Check Allow audio playback in Preferences for the folder containing the exported audio.";
+
+function isRootArray(value: unknown): boolean {
+  return Array.isArray(value);
+}
+
+async function hasUnexplainedPlaybackAccess(
+  access: PlaybackAccess,
+  rootId: string,
+): Promise<boolean> {
+  try {
+    const [health, roots] = await Promise.all([
+      access.getAppHealth(),
+      access.listScanRoots(),
+    ]);
+    if (
+      health.status !== "ok" ||
+      health.runtime !== "desktop" ||
+      health.mediaPlaybackAvailable !== true ||
+      !isRootArray(roots)
+    ) {
+      return false;
+    }
+    const matches = roots.filter((root) => root.id === rootId);
+    const root = matches[0];
+    return (
+      matches.length === 1 &&
+      root !== undefined &&
+      root.enabled === true &&
+      root.availability === "available" &&
+      root.mode === "localNtfs" &&
+      root.mediaReadGranted === false &&
+      root.mediaReadGrantedAtMs === null
+    );
+  } catch {
+    return false;
+  }
+}
+
+function markPlaybackExplanation(
+  access: PlaybackAccess,
+  rootId: string,
+): boolean {
+  const roots = explainedPlaybackRoots.get(access) ?? new Set<string>();
+  if (roots.has(rootId)) return false;
+  roots.add(rootId);
+  explainedPlaybackRoots.set(access, roots);
+  return true;
+}
+
 /**
  * Fixed terminal copy (#507): no error text, path, token, or media metadata
  * may alter these strings.
@@ -286,6 +349,23 @@ function mintFailureNoticeKind(error: unknown): PlaybackNoticeKind {
     return "unavailable";
   }
   return "error";
+}
+
+function isPlayableTarget(
+  items: readonly ExportAssociationSummary[],
+  target: ExportAssociationSummary,
+): boolean {
+  const current = items.find((item) => item.id === target.id);
+  return (
+    current !== undefined &&
+    current.projectFileId === target.projectFileId &&
+    current.exportedAudioId === target.exportedAudioId &&
+    current.fingerprint === target.fingerprint &&
+    current.state === "confirmed" &&
+    current.playbackGate === "confirmed_current" &&
+    current.presence === "present" &&
+    current.replacement === null
+  );
 }
 
 function gateCopy(item: ExportAssociationSummary): string {
@@ -383,22 +463,87 @@ function actionableReconfirmationIds(
   return actionable;
 }
 
-export function ExportAssociationsPanel({
-  adapter,
-  projectFileId,
-  projectDisplayFilename,
-  rootId,
-  headingId = "project-detail-exports-title",
-}: {
+interface ExportAssociationsPanelProps {
   readonly adapter: ExportAssociationsAdapter | undefined;
   readonly projectFileId: string;
   readonly projectDisplayFilename: string;
   readonly rootId: string;
   readonly headingId?: string;
-}) {
+  readonly playbackAccess?: PlaybackAccess | undefined;
+  readonly onOpenPlaybackPreferences?: (() => void) | undefined;
+}
+
+// The native service has one stream. Wait for each mint to finish before
+// issuing another, including across panel unmounts. The barrier retains no
+// session token or adapter.
+let pendingMint: Promise<void> | null = null;
+
+async function mintPlaybackSession(
+  adapter: ExportAssociationsAdapter,
+  target: ExportAssociationSummary,
+  isCurrent: () => boolean,
+): Promise<PlaybackSession | null> {
+  const previous = pendingMint;
+  let release!: () => void;
+  const turn = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  pendingMint = turn;
+  try {
+    if (previous !== null) await previous;
+    if (!isCurrent()) return null;
+    return await adapter.createPlaybackSession(target.id, target.fingerprint);
+  } finally {
+    release();
+    if (pendingMint === turn) pendingMint = null;
+  }
+}
+
+export function ExportAssociationsPanel(props: ExportAssociationsPanelProps) {
+  const { adapter, projectFileId, rootId, playbackAccess } = props;
+  const canOpenPreferences = props.onOpenPlaybackPreferences !== undefined;
+  const [scope, setScope] = useState({
+    adapter,
+    projectFileId,
+    rootId,
+    playbackAccess,
+    canOpenPreferences,
+    revision: 0,
+  });
+  if (
+    scope.adapter !== adapter ||
+    scope.projectFileId !== projectFileId ||
+    scope.rootId !== rootId ||
+    scope.playbackAccess !== playbackAccess ||
+    scope.canOpenPreferences !== canOpenPreferences
+  ) {
+    setScope({
+      adapter,
+      projectFileId,
+      rootId,
+      playbackAccess,
+      canOpenPreferences,
+      revision: scope.revision + 1,
+    });
+  }
+  return <ExportAssociationsPanelContent key={scope.revision} {...props} />;
+}
+
+function ExportAssociationsPanelContent({
+  adapter,
+  projectFileId,
+  projectDisplayFilename,
+  rootId,
+  playbackAccess,
+  onOpenPlaybackPreferences,
+  headingId = "project-detail-exports-title",
+}: ExportAssociationsPanelProps) {
   const pickerId = useId();
   const candidateSelectId = useId();
   const manualTitleId = useId();
+  const permissionTitleId = useId();
+  const permissionDraftHintId = useId();
+  const permissionHeading = useRef<HTMLHeadingElement>(null);
   const [state, setState] = useState<PanelState>({ kind: "loading" });
   const [announcement, setAnnouncement] = useState("");
   const [actionState, setActionState] = useState<ActionState>({
@@ -413,7 +558,6 @@ export function ExportAssociationsPanel({
   const [playback, setPlayback] = useState<{
     readonly associationId: string;
     readonly session: PlaybackSession;
-    readonly expectedFingerprint: string;
     readonly target: ExportAssociationSummary;
     readonly projectFileId: string;
     readonly rootId: string;
@@ -424,11 +568,15 @@ export function ExportAssociationsPanel({
   const [playbackNotice, setPlaybackNotice] = useState<PlaybackNotice | null>(
     null,
   );
+  const [accessNotice, setAccessNotice] = useState<PlaybackAccessNotice | null>(
+    null,
+  );
   const mounted = useRef(true);
   const requestSequence = useRef(0);
   const actionSequence = useRef(0);
   const pickerSequence = useRef(0);
   const playbackSequence = useRef(0);
+  const pendingPlayback = useRef<ExportAssociationSummary | null>(null);
   const activeSessionId = useRef<string | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
   const latestItemsRef = useRef<readonly ExportAssociationSummary[]>([]);
@@ -447,16 +595,22 @@ export function ExportAssociationsPanel({
     };
   }, [cancelPendingFocus]);
 
-  // Revoke the ephemeral playback capability when this panel goes away
-  // (navigation, unmount) so no token outlives its player (A8 lifecycle).
-  useEffect(() => {
-    return () => {
+  // The keyed panel is unmounted when its context changes. Cleanup retains
+  // the adapter that owns the previous session.
+  useLayoutEffect(
+    () => () => {
+      playbackSequence.current += 1;
+      requestSequence.current += 1;
+      pendingPlayback.current = null;
+      latestItemsRef.current = [];
       const sessionId = activeSessionId.current;
+      activeSessionId.current = null;
       if (sessionId !== null && adapter !== undefined) {
         void adapter.stopPlaybackSession(sessionId).catch(() => undefined);
       }
-    };
-  }, [adapter]);
+    },
+    [adapter],
+  );
 
   // Window destruction / renderer teardown (A8): revoke best-effort on
   // pagehide and fence any late response. The native session expiry is the
@@ -464,6 +618,8 @@ export function ExportAssociationsPanel({
   useEffect(() => {
     const onPageHide = () => {
       playbackSequence.current += 1;
+      pendingPlayback.current = null;
+      setAccessNotice(null);
       const sessionId = activeSessionId.current;
       activeSessionId.current = null;
       setPlayback(null);
@@ -488,6 +644,7 @@ export function ExportAssociationsPanel({
       }
       const sequence = ++requestSequence.current;
       if (!preserve) {
+        setAccessNotice(null);
         setState({ kind: "loading" });
       } else {
         setState((current) =>
@@ -528,6 +685,12 @@ export function ExportAssociationsPanel({
           if (merged.length === 0 || next.items.length === 0) break;
         }
         latestItemsRef.current = page.items;
+        const items = page.items;
+        setAccessNotice((notice) =>
+          notice !== null && !isPlayableTarget(items, notice.target)
+            ? null
+            : notice,
+        );
         setState({
           kind: "ready",
           page,
@@ -558,7 +721,25 @@ export function ExportAssociationsPanel({
       void loadAssociations(false);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [loadAssociations]);
+  }, [loadAssociations, rootId]);
+
+  // A refresh can invalidate a target while its native session is still
+  // being created. Release the UI immediately so a new explicit Play can
+  // proceed. The old response is revoked by its original adapter below.
+  useLayoutEffect(() => {
+    const target = pendingPlayback.current;
+    if (
+      target === null ||
+      state.kind !== "ready" ||
+      isPlayableTarget(state.page.items, target)
+    ) {
+      return;
+    }
+    playbackSequence.current += 1;
+    pendingPlayback.current = null;
+    setPlaybackWorkingId(null);
+    setPlaybackNotice({ associationId: target.id, kind: "changed" });
+  }, [state]);
 
   const loadMoreAssociations = async () => {
     if (
@@ -601,10 +782,17 @@ export function ExportAssociationsPanel({
 
   const stopPlayback = useCallback(
     async (sessionId: string, notice: PlaybackNotice | null = null) => {
-      playbackSequence.current += 1;
-      if (activeSessionId.current === sessionId) {
-        activeSessionId.current = null;
+      // A late callback from an older player may revoke only its own
+      // session. It must leave any newer activation and focus alone.
+      if (activeSessionId.current !== sessionId) {
+        if (adapter !== undefined) {
+          await adapter.stopPlaybackSession(sessionId).catch(() => undefined);
+        }
+        return;
       }
+      playbackSequence.current += 1;
+      activeSessionId.current = null;
+      pendingPlayback.current = null;
       // Only clear the mounted player when it is still this session; a
       // newer explicit activation must never be overwritten by a late stop.
       setPlayback((current) =>
@@ -726,16 +914,7 @@ export function ExportAssociationsPanel({
     let invalid =
       playback.projectFileId !== projectFileId || playback.rootId !== rootId;
     if (!invalid && state.kind === "ready") {
-      const current = state.page.items.find(
-        (item) => item.id === playback.associationId,
-      );
-      invalid =
-        current === undefined ||
-        current.fingerprint !== playback.expectedFingerprint ||
-        current.state !== "confirmed" ||
-        current.playbackGate !== "confirmed_current" ||
-        current.presence !== "present" ||
-        current.replacement !== null;
+      invalid = !isPlayableTarget(state.page.items, playback.target);
     } else if (!invalid) {
       invalid = true;
     }
@@ -748,16 +927,54 @@ export function ExportAssociationsPanel({
     return () => window.clearTimeout(timer);
   }, [handlePlayerTerminal, playback, projectFileId, rootId, state]);
 
+  // Cancel only the current intent. A late native response still goes through
+  // the existing session cleanup, and a later Play keeps its own sequence.
+  const cancelPendingPlayback = (
+    associationId: string,
+    button: HTMLButtonElement,
+  ) => {
+    if (pendingPlayback.current?.id !== associationId) return;
+    const active = document.activeElement;
+    const request =
+      active === button ||
+      active === document.body ||
+      active === document.documentElement
+        ? prepareFocus()
+        : null;
+    const sequence = ++playbackSequence.current;
+    pendingPlayback.current = null;
+    setPlaybackWorkingId(null);
+    setAnnouncement("Playback cancelled.");
+    request?.(
+      () => {
+        const play = buttonRefs.current.get(`${associationId}:play`);
+        return play && !play.disabled ? play : focusHeading();
+      },
+      () => mounted.current && sequence === playbackSequence.current,
+    );
+  };
+
   // Explicit playback activation only (A8): no session exists and no
   // media source is attached before this click handler runs.
   const playExport = async (item: ExportAssociationSummary) => {
-    if (adapter === undefined) return;
+    if (
+      adapter === undefined ||
+      item.projectFileId !== projectFileId ||
+      !isPlayableTarget(latestItemsRef.current, item)
+    ) {
+      return;
+    }
+    setAnnouncement((current) =>
+      current === "Playback cancelled." ? "" : current,
+    );
     // Reserve click order before the first await (Dots 7758244589): a
     // newer Play click that lands while this click's teardown of the
     // previous session is still pending gets a newer sequence, and this
     // older click is fenced out when its teardown resolves instead of
     // replacing the newer player by response order.
     const sequence = ++playbackSequence.current;
+    pendingPlayback.current = item;
+    setAccessNotice(null);
     // Replacement: explicitly end any previous player's session first.
     const previousSessionId = activeSessionId.current;
     if (previousSessionId !== null) {
@@ -772,33 +989,57 @@ export function ExportAssociationsPanel({
         return;
       }
     }
+    // Recheck after the previous session's teardown, before minting.
+    if (!isPlayableTarget(latestItemsRef.current, item)) {
+      pendingPlayback.current = null;
+      setPlaybackWorkingId(null);
+      setPlaybackNotice({ associationId: item.id, kind: "changed" });
+      return;
+    }
     const request = prepareFocus();
     setPlaybackNotice((current) =>
       current?.associationId === item.id ? null : current,
     );
     setPlaybackWorkingId(item.id);
     try {
-      const session = await adapter.createPlaybackSession(
-        item.id,
-        item.fingerprint,
+      const session = await mintPlaybackSession(
+        adapter,
+        item,
+        () =>
+          mounted.current &&
+          sequence === playbackSequence.current &&
+          isPlayableTarget(latestItemsRef.current, item),
       );
-      if (!mounted.current || sequence !== playbackSequence.current) {
+      const superseded =
+        !mounted.current || sequence !== playbackSequence.current;
+      if (
+        session === null ||
+        superseded ||
+        !isPlayableTarget(latestItemsRef.current, item)
+      ) {
         // Activation finished after unmount/stop/replacement: the backend
         // already minted this session, so end it by its returned ID
         // instead of dropping the response (a superseded ID is a safe
         // no-op natively). Without this, no player exists to clean up.
-        try {
-          await adapter.stopPlaybackSession(session.sessionId);
-        } catch {
-          // The native session also expires on its own.
+        if (!superseded) {
+          pendingPlayback.current = null;
+          setPlaybackWorkingId(null);
+          setPlaybackNotice({ associationId: item.id, kind: "changed" });
+        }
+        if (session !== null) {
+          try {
+            await adapter.stopPlaybackSession(session.sessionId);
+          } catch {
+            // The native session also expires on its own.
+          }
         }
         return;
       }
+      pendingPlayback.current = null;
       activeSessionId.current = session.sessionId;
       setPlayback({
         associationId: item.id,
         session,
-        expectedFingerprint: item.fingerprint,
         target: item,
         projectFileId,
         rootId,
@@ -810,7 +1051,35 @@ export function ExportAssociationsPanel({
       );
     } catch (error) {
       if (!mounted.current || sequence !== playbackSequence.current) return;
+      // A denial is deliberately generic. Explain the preference only when
+      // the desktop build and the selected root independently support it.
+      // No read or permission request occurs until the user presses Play.
+      const explain =
+        errorCode(error) === "access_denied" &&
+        playbackAccess !== undefined &&
+        onOpenPlaybackPreferences !== undefined &&
+        (await hasUnexplainedPlaybackAccess(playbackAccess, rootId));
+      if (!mounted.current || sequence !== playbackSequence.current) return;
+      pendingPlayback.current = null;
       setPlaybackWorkingId(null);
+      if (!isPlayableTarget(latestItemsRef.current, item)) {
+        setPlaybackNotice({ associationId: item.id, kind: "changed" });
+        return;
+      }
+      if (explain && playbackAccess !== undefined) {
+        const first = markPlaybackExplanation(playbackAccess, rootId);
+        setAccessNotice({ target: item, kind: first ? "prompt" : "hint" });
+        request(
+          first
+            ? () => permissionHeading.current
+            : () => buttonRefs.current.get(`${item.id}:play`) ?? focusHeading(),
+          () =>
+            mounted.current &&
+            sequence === playbackSequence.current &&
+            isPlayableTarget(latestItemsRef.current, item),
+        );
+        return;
+      }
       const kind = mintFailureNoticeKind(error);
       // The notice text announces the outcome once (status/alert); the
       // polite announcement region must not repeat it with the label.
@@ -1063,6 +1332,13 @@ export function ExportAssociationsPanel({
       message: workingMessage,
     });
     try {
+      // Removal also ends an activation whose native session has not yet
+      // returned. Its eventual response is revoked by the Play handler.
+      if (action === "remove" && pendingPlayback.current?.id === item.id) {
+        playbackSequence.current += 1;
+        pendingPlayback.current = null;
+        setPlaybackWorkingId(null);
+      }
       // Removing the playing association ends its session first (A8); the
       // refresh fence below covers every other invalidation path.
       if (action === "remove" && playback?.associationId === item.id) {
@@ -1457,6 +1733,21 @@ export function ExportAssociationsPanel({
                               ? "Preparing playback..."
                               : "Play export"}
                           </button>
+                          {playbackWorkingId === item.id && (
+                            <button
+                              aria-label={`Cancel playback of ${channelLabel(item.exportDisplayFilename)}`}
+                              className="library-button library-button--secondary"
+                              onClick={(event) =>
+                                cancelPendingPlayback(
+                                  item.id,
+                                  event.currentTarget,
+                                )
+                              }
+                              type="button"
+                            >
+                              Cancel playback
+                            </button>
+                          )}
                         </>
                       ))}
                     <PlaybackNoticeText
@@ -1466,6 +1757,76 @@ export function ExportAssociationsPanel({
                           : null
                       }
                     />
+                    {accessNotice?.target.id === item.id &&
+                      isPlayableTarget(items, accessNotice.target) &&
+                      (accessNotice.kind === "prompt" ? (
+                        <section
+                          aria-labelledby={permissionTitleId}
+                          className="export-associations__replacement"
+                        >
+                          <h4
+                            id={permissionTitleId}
+                            ref={permissionHeading}
+                            tabIndex={-1}
+                          >
+                            Enable audio playback
+                          </h4>
+                          <p>
+                            Playback was denied. Check Allow audio playback in
+                            Preferences for the folder containing the exported
+                            audio. Enabling it lets Fruitboard read audio files
+                            in that folder for playback. You can turn it off in
+                            Preferences at any time to stop playback. Export
+                            associations and history are kept.
+                          </p>
+                          {pickerOpen && (
+                            <p id={permissionDraftHintId}>
+                              Finish or close the manual association before
+                              opening Preferences.
+                            </p>
+                          )}
+                          <div className="export-associations__actions">
+                            <button
+                              aria-describedby={
+                                pickerOpen ? permissionDraftHintId : undefined
+                              }
+                              className="library-button library-button--secondary"
+                              disabled={pickerOpen}
+                              onClick={() => {
+                                if (pickerOpen) return;
+                                setAccessNotice(null);
+                                onOpenPlaybackPreferences?.();
+                              }}
+                              type="button"
+                            >
+                              Open preferences
+                            </button>
+                            <button
+                              className="library-button library-button--secondary"
+                              onClick={() => {
+                                const request = prepareFocus();
+                                setAccessNotice({
+                                  target: accessNotice.target,
+                                  kind: "hint",
+                                });
+                                request(
+                                  () =>
+                                    buttonRefs.current.get(`${item.id}:play`) ??
+                                    focusHeading(),
+                                  () => mounted.current,
+                                );
+                              }}
+                              type="button"
+                            >
+                              Not now
+                            </button>
+                          </div>
+                        </section>
+                      ) : (
+                        <p className="export-associations__note" role="status">
+                          {PLAYBACK_ACCESS_HINT}
+                        </p>
+                      ))}
                     {item.presence !== "present" && (
                       <button
                         aria-label={`Check again for ${channelLabel(item.exportDisplayFilename)} in this folder`}

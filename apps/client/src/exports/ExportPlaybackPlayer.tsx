@@ -101,8 +101,7 @@ export function ExportPlaybackPlayer({
     [],
   );
 
-  const clearAudioElement = useCallback(() => {
-    const element = audioRef.current;
+  const clearAudioElement = useCallback((element = audioRef.current) => {
     if (element === null) return;
     try {
       element.pause();
@@ -129,10 +128,18 @@ export function ExportPlaybackPlayer({
   // Per-session generation fence: on unmount (navigation, replacement,
   // panel teardown) this player can never emit late events or announcements.
   useEffect(() => {
+    // React detaches the ref before passive cleanup. Retain the element and
+    // its original tree so cleanup can reach the departing media node.
+    const element = audioRef.current;
+    const tree = element?.getRootNode();
     terminatedRef.current = false;
     return () => {
       terminatedRef.current = true;
-      clearAudioElement();
+      // StrictMode replays effects while the element remains in its original
+      // tree. Clearing it there would discard the live session's source.
+      if (element !== null && element.getRootNode() !== tree) {
+        clearAudioElement(element);
+      }
     };
   }, [session.sessionId, clearAudioElement]);
 

@@ -57,6 +57,7 @@
     "allow-reorder-release-tracks",
     "allow-list-release-track-versions",
     "allow-set-release-track-version",
+    "allow-set-release-audio-requirement",
     "allow-pick-release-cover",
     "allow-remove-release-cover",
     "allow-get-release-cover-thumbnail",
