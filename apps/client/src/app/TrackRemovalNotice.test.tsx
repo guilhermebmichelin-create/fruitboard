@@ -138,7 +138,18 @@ describe("track removal undo", () => {
       name: "Undo removal of Middle from Tides",
     });
     await waitFor(() => expect(document.activeElement).toBe(button));
-    await user.click(button);
+    // A frame may run before React commits the restored tracklist.
+    const frame = vi
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((callback) => {
+        callback(0);
+        return 1;
+      });
+    try {
+      await user.click(button);
+    } finally {
+      frame.mockRestore();
+    }
     expect(undo).toHaveBeenCalledWith(
       expect.objectContaining({ id: "album-a", tracks: ["a", "c"] }),
       "song-b",

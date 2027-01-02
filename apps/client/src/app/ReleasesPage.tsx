@@ -1190,7 +1190,27 @@ function AlbumDetail({
   }, [adapter, genreKeys]);
   const removalSession = useAlbums()!;
   const undoButton = useRef<HTMLButtonElement>(null);
+  const restoredTrack = useRef<string | null>(null);
   const removal = removalSession.removals.get(album.id);
+  useLayoutEffect(() => {
+    const target = restoredTrack.current;
+    if (target === null) return;
+    // Resolve the restored project in the committed list. A frame scheduled
+    // by the save callback can still see the row that followed it.
+    const index = tracks.findIndex(
+      (id, i) => (album.trackInfo?.[i]?.projectId ?? id) === target,
+    );
+    if (index < 0) return;
+    restoredTrack.current = null;
+    if (
+      document.activeElement === document.body ||
+      document.activeElement === undoButton.current
+    ) {
+      const row = list.current?.children.item(index) as
+        HTMLElement | null | undefined;
+      (row ?? addButton.current)?.focus();
+    }
+  }, [tracks, album.trackInfo]);
   function place(index: number, delta: number, trackName?: string) {
     const next = tracks.slice();
     const [id] = next.splice(index, 1);
@@ -1338,11 +1358,7 @@ function AlbumDetail({
                 position +
                 ".",
             );
-            requestAnimationFrame(() => {
-              const row = list.current?.children.item(position - 1) as
-                HTMLElement | null | undefined;
-              (row ?? addButton.current)?.focus();
-            });
+            restoredTrack.current = removal.projectId;
           }}
           dismissed={() =>
             requestAnimationFrame(() => addButton.current?.focus())
