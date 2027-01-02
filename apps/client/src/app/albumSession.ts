@@ -672,11 +672,11 @@ export function useAlbumSession(store?: AlbumStore) {
     generation.current++;
     setBusy(true);
     setIssue(undefined);
-    let refreshReadiness = false;
+    // A lost reply can follow a committed change, or a conflict with another
+    // choice. Reconcile readiness in every album without repeating the write.
+    let refreshReadiness = true;
     try {
       const saved = await store.setProjectVersionPicks(current, expected, next);
-      // Readiness and archive state depend on the project-wide current FLP.
-      // Refresh all albums after changing it while keeping their own picks.
       refreshReadiness =
         saved.currentProjectFileId !== expected.currentProjectFileId;
       return saved;

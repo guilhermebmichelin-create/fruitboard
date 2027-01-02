@@ -60,6 +60,7 @@
     "allow-get-project-version-picks",
     "allow-set-project-version-picks",
     "allow-set-release-track-version",
+    "allow-set-release-audio-requirement",
     "allow-pick-release-cover",
     "allow-remove-release-cover",
     "allow-get-release-cover-thumbnail",

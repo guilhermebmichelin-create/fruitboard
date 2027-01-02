@@ -331,6 +331,43 @@ describe("project-wide version choices in Releases", () => {
     expect(set).toHaveBeenCalledTimes(1);
   });
 
+  it("refreshes album readiness when a current file save may have succeeded despite a lost reply", async () => {
+    const { user, list, set, get } = setup();
+    const dialog = await openExports(user);
+    await user.click(
+      await within(dialog).findByRole("button", {
+        name: "Edit project choices",
+      }),
+    );
+    await choose(user, dialog, "Current project file", "Demo.flp");
+    set.mockRejectedValueOnce(new Error("Lost response"));
+    list.mockResolvedValueOnce([
+      {
+        ...tides,
+        trackInfo: [
+          { ...track, ready: false, reasons: ["Current file unavailable"] },
+        ],
+      },
+      lake,
+    ]);
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save choices" }),
+    );
+    await within(dialog).findByRole("alert");
+    get.mockResolvedValueOnce({
+      ...initial,
+      currentProjectFileId: "demo-file",
+      updatedAtMs: 42,
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Reload project choices" }),
+    );
+    await within(dialog).findByRole("button", { name: "Edit project choices" });
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(await screen.findByText("Current file unavailable")).toBeTruthy();
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
   it("shows refreshed readiness after a current project file changes", async () => {
     const { user, list, set } = setup();
     const dialog = await openExports(user);

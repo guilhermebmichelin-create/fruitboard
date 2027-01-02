@@ -174,7 +174,7 @@ export async function discoverAppTarget({
 // requires: a real document title, the primary navigation with usable links,
 // a page heading, and the absence of loading/error shell states.
 export const SHELL_READINESS_EXPRESSION = String.raw`(() => {
-  const navigation = document.querySelector('nav[aria-label="Primary"]');
+  const navigation = document.querySelector('nav[aria-label="primary" i]');
   const heading = document.querySelector("h1");
   return {
     pageUrl: location.href,
